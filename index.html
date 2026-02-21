@@ -1,0 +1,2571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Jovex - Client App with Real Place Markers</title>
+    
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        :root {
+            --black: #000000;
+            --white: #ffffff;
+            --gray-bg: #f8f9fa;
+            --gray-border: #e9ecef;
+            --text-main: #212529;
+            --text-sub: #6c757d;
+            --accent: #276EF1;
+            --accent-light: rgba(39, 110, 241, 0.1);
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --shadow: 0 4px 20px rgba(0,0,0,0.08);
+            --shadow-lg: 0 10px 40px rgba(0,0,0,0.12);
+        }
+
+        body {
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            background: var(--gray-bg);
+        }
+
+        /* App Container */
+        #app {
+            height: 100%;
+            width: 100%;
+            position: relative;
+        }
+
+        /* Auth Screens */
+        .auth-container {
+            height: 100%;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .auth-card {
+            background: var(--white);
+            border-radius: 24px;
+            padding: 32px 24px;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .auth-logo {
+            font-size: 36px;
+            font-weight: 800;
+            letter-spacing: -1px;
+            text-align: center;
+            margin-bottom: 24px;
+            color: var(--black);
+        }
+
+        .auth-tabs {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .auth-tab {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            background: var(--gray-bg);
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .auth-tab.active {
+            background: var(--black);
+            color: var(--white);
+        }
+
+        .auth-form {
+            display: none;
+        }
+
+        .auth-form.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            font-size: 14px;
+            color: var(--text-sub);
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid var(--gray-border);
+            border-radius: 12px;
+            font-size: 15px;
+            transition: all 0.3s;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: var(--black);
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 16px 0;
+        }
+
+        .checkbox-group input {
+            width: 18px;
+            height: 18px;
+        }
+
+        .auth-btn {
+            width: 100%;
+            padding: 16px;
+            background: var(--black);
+            color: var(--white);
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            transition: opacity 0.3s;
+            margin-top: 8px;
+        }
+
+        .auth-btn:hover {
+            opacity: 0.9;
+        }
+
+        /* Main App Interface */
+        .main-container {
+            height: 100%;
+            width: 100%;
+            position: relative;
+            display: none;
+        }
+
+        /* Map */
+        #map {
+            height: 100%;
+            width: 100%;
+            z-index: 1;
+        }
+
+        /* Location Status Bar - Only visible on Home */
+        .location-status {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px 16px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: 500;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            backdrop-filter: blur(5px);
+            max-width: 400px;
+            margin: 0 auto;
+            transition: opacity 0.3s ease;
+        }
+
+        .location-status i {
+            color: var(--success);
+            animation: pulse 1.5s infinite;
+        }
+
+        .location-status.hidden {
+            display: none;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        /* Search Bar - Only visible on Home */
+        .search-bar {
+            position: absolute;
+            top: 80px;
+            left: 20px;
+            right: 20px;
+            background: var(--white);
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: var(--shadow);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .search-bar.hidden {
+            display: none;
+        }
+
+        .search-icon {
+            width: 40px;
+            height: 40px;
+            background: var(--gray-bg);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-sub);
+        }
+
+        .search-text {
+            flex: 1;
+            font-weight: 500;
+            color: var(--text-main);
+        }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: var(--white);
+            border-radius: 30px;
+            padding: 12px;
+            box-shadow: var(--shadow-lg);
+            z-index: 1000;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: var(--text-sub);
+        }
+
+        .nav-item i {
+            font-size: 20px;
+        }
+
+        .nav-item span {
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .nav-item.active {
+            background: var(--black);
+            color: var(--white);
+        }
+
+        /* Content Panels */
+        .content-panel {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--white);
+            z-index: 900;
+            overflow-y: auto;
+            padding: 20px;
+            padding-top: 80px;
+            display: none;
+        }
+
+        .panel-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: var(--white);
+            padding: 20px;
+            border-bottom: 1px solid var(--gray-border);
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .back-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--gray-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        /* Search Modal */
+        .modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--white);
+            z-index: 2000;
+            display: none;
+            flex-direction: column;
+        }
+
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--gray-border);
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .modal-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .location-input {
+            background: var(--gray-bg);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .location-input i {
+            color: var(--text-sub);
+        }
+
+        .location-input input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            font-size: 16px;
+            outline: none;
+        }
+
+        .current-location-badge {
+            background: var(--accent);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        /* Place Suggestions */
+        .suggestions-container {
+            margin-top: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+            border-radius: 12px;
+            background: var(--white);
+            box-shadow: var(--shadow);
+        }
+
+        .suggestion-item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 16px;
+            border-bottom: 1px solid var(--gray-border);
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .suggestion-item:hover {
+            background: var(--accent-light);
+        }
+
+        .suggestion-icon {
+            width: 40px;
+            height: 40px;
+            background: var(--accent-light);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent);
+        }
+
+        .suggestion-info {
+            flex: 1;
+        }
+
+        .suggestion-info h4 {
+            font-weight: 600;
+            margin-bottom: 4px;
+            font-size: 16px;
+        }
+
+        .suggestion-info p {
+            font-size: 12px;
+            color: var(--text-sub);
+        }
+
+        .suggestion-distance {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--accent);
+            background: var(--accent-light);
+            padding: 4px 10px;
+            border-radius: 20px;
+            white-space: nowrap;
+        }
+
+        .nearby-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 20px 0 10px;
+            color: var(--text-sub);
+            font-size: 14px;
+        }
+
+        .car-suggestions {
+            margin-top: 20px;
+        }
+
+        .car-option {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px;
+            border: 2px solid var(--gray-border);
+            border-radius: 12px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .car-option:hover, .car-option.selected {
+            border-color: var(--black);
+            background: var(--gray-bg);
+        }
+
+        .car-info h3 {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .car-info p {
+            font-size: 13px;
+            color: var(--text-sub);
+        }
+
+        .find-btn {
+            width: 100%;
+            padding: 16px;
+            background: var(--black);
+            color: var(--white);
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        .find-btn:disabled {
+            background: var(--gray-border);
+            cursor: not-allowed;
+        }
+
+        /* Loading Spinner */
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid var(--accent-light);
+            border-radius: 50%;
+            border-top-color: var(--accent);
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Chat Panel */
+        .chat-container {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 12px;
+            border-radius: 16px;
+            position: relative;
+        }
+
+        .message.received {
+            background: var(--gray-bg);
+            align-self: flex-start;
+        }
+
+        .message.sent {
+            background: var(--black);
+            color: var(--white);
+            align-self: flex-end;
+        }
+
+        .message-time {
+            font-size: 10px;
+            margin-top: 4px;
+            opacity: 0.7;
+        }
+
+        .chat-input {
+            padding: 20px;
+            border-top: 1px solid var(--gray-border);
+            display: flex;
+            gap: 12px;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 14px;
+            border: 2px solid var(--gray-border);
+            border-radius: 24px;
+            outline: none;
+        }
+
+        .chat-input button {
+            width: 50px;
+            height: 50px;
+            background: var(--black);
+            color: var(--white);
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+        }
+
+        /* Wallet Panel */
+        .wallet-balance {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: var(--white);
+            padding: 30px;
+            border-radius: 20px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .balance-amount {
+            font-size: 48px;
+            font-weight: 800;
+            margin: 10px 0;
+        }
+
+        .payment-methods {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px;
+            margin: 20px 0;
+        }
+
+        .payment-method {
+            background: var(--gray-bg);
+            padding: 16px;
+            border-radius: 12px;
+            text-align: center;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+
+        .payment-method:hover {
+            border-color: var(--black);
+        }
+
+        /* Profile Panel */
+        .profile-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .profile-avatar {
+            width: 100px;
+            height: 100px;
+            background: var(--gray-bg);
+            border-radius: 50%;
+            margin: 0 auto 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            color: var(--text-sub);
+        }
+
+        .profile-info {
+            background: var(--gray-bg);
+            padding: 20px;
+            border-radius: 16px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--gray-border);
+        }
+
+        .info-row:last-child {
+            border-bottom: none;
+        }
+
+        /* Client Mode Badge */
+        .client-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: var(--accent);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 12px;
+            z-index: 1001;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: var(--shadow);
+        }
+
+        .client-badge i {
+            font-size: 14px;
+        }
+
+        /* Location Button */
+        .locate-btn {
+            position: absolute;
+            bottom: 100px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background: var(--white);
+            border: none;
+            border-radius: 25px;
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 1000;
+            color: var(--black);
+            font-size: 20px;
+            transition: all 0.3s;
+        }
+
+        .locate-btn:hover {
+            background: var(--black);
+            color: var(--white);
+        }
+
+        .locate-btn.tracking {
+            background: var(--accent);
+            color: var(--white);
+            animation: pulse 1.5s infinite;
+        }
+
+        .locate-btn.hidden {
+            display: none;
+        }
+
+        /* Category Filter Bar - Client Only */
+        .category-filter {
+            position: absolute;
+            top: 140px;
+            left: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            overflow-x: auto;
+            gap: 8px;
+            padding: 5px 0;
+            scrollbar-width: none;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .category-filter::-webkit-scrollbar {
+            display: none;
+        }
+
+        .category-chip {
+            background: var(--white);
+            padding: 8px 14px;
+            border-radius: 30px;
+            box-shadow: var(--shadow);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .category-chip i {
+            font-size: 14px;
+        }
+
+        .category-chip.active {
+            background: var(--black);
+            color: var(--white);
+        }
+
+        .category-chip.active i {
+            color: var(--white);
+        }
+
+        .category-chip:hover {
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .category-filter.hidden {
+            display: none;
+        }
+
+        /* Custom Marker Styles */
+        .place-marker {
+            filter: drop-shadow(0 2px 5px rgba(0,0,0,0.3));
+            transition: transform 0.2s;
+        }
+
+        .place-marker:hover {
+            transform: scale(1.1);
+            z-index: 10000 !important;
+        }
+
+        .marker-pin {
+            width: 40px;
+            height: 40px;
+            border-radius: 50% 50% 50% 0;
+            background: #c30b82;
+            position: absolute;
+            transform: rotate(-45deg);
+            left: 50%;
+            top: 50%;
+            margin: -20px 0 0 -20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .marker-pin::after {
+            content: '';
+            width: 30px;
+            height: 30px;
+            margin: 5px 0 0 5px;
+            background: #fff;
+            position: absolute;
+            border-radius: 50%;
+        }
+
+        .marker-icon {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            left: 0;
+            top: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+            z-index: 2;
+        }
+
+        /* Responsive */
+        @media (min-width: 768px) {
+            .bottom-nav {
+                bottom: 30px;
+            }
+            
+            .content-panel {
+                width: 400px;
+                left: auto;
+                right: 20px;
+                top: 20px;
+                bottom: 20px;
+                border-radius: 24px;
+                box-shadow: var(--shadow-lg);
+            }
+            
+            .panel-header {
+                border-radius: 24px 24px 0 0;
+            }
+
+            .location-status {
+                top: 20px;
+                left: auto;
+                right: 440px;
+                width: 300px;
+            }
+
+            .search-bar {
+                top: 80px;
+                left: auto;
+                right: 440px;
+                width: 300px;
+            }
+
+            .category-filter {
+                top: 140px;
+                left: auto;
+                right: 440px;
+                width: 300px;
+            }
+
+            .client-badge {
+                right: 440px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- Auth Container -->
+        <div class="auth-container" id="authContainer">
+            <div class="auth-card">
+                <div class="auth-logo">Jovex</div>
+                
+                <div class="auth-tabs">
+                    <button class="auth-tab active" onclick="switchAuthTab('login')">Login</button>
+                    <button class="auth-tab" onclick="switchAuthTab('signup')">Sign Up</button>
+                </div>
+
+                <!-- Login Form -->
+                <div class="auth-form active" id="loginForm">
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="loginEmail" placeholder="Enter your email" value="client@jovex.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="loginPassword" placeholder="Enter your password" value="password123">
+                    </div>
+                    <button class="auth-btn" onclick="login()">Login as Client (Demo)</button>
+                    <p style="text-align: center; margin-top: 16px; font-size: 13px; color: var(--text-sub);">
+                        Demo: Use any email/password
+                    </p>
+                </div>
+
+                <!-- Signup Form -->
+                <div class="auth-form" id="signupForm">
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" id="signupName" placeholder="John Doe">
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="signupEmail" placeholder="john@example.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Address</label>
+                        <input type="text" id="signupAddress" placeholder="Your address">
+                    </div>
+                    <div class="form-group">
+                        <label>Phone Number</label>
+                        <input type="tel" id="signupPhone" placeholder="+1234567890">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="signupPassword" placeholder="Create password">
+                    </div>
+                    <div class="form-group">
+                        <label>Sign up as</label>
+                        <select id="signupAs">
+                            <option value="client" selected>Client (Ride Seeker)</option>
+                            <option value="driver">Car Hire (Driver)</option>
+                        </select>
+                    </div>
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="terms" checked>
+                        <label for="terms">I accept the terms and conditions</label>
+                    </div>
+                    <button class="auth-btn" onclick="signup()">Create Account</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main App Container -->
+        <div class="main-container" id="mainContainer">
+            <!-- Map -->
+            <div id="map"></div>
+
+            <!-- Client Mode Badge -->
+            <div class="client-badge">
+                <i class="fas fa-user"></i> CLIENT MODE
+                <i class="fas fa-circle" style="color: var(--success); font-size: 8px; margin-left: 4px;"></i>
+            </div>
+
+            <!-- Location Status - Only visible on Home -->
+            <div class="location-status" id="locationStatus">
+                <i class="fas fa-location-dot"></i>
+                <span id="locationText">Getting your location...</span>
+            </div>
+
+            <!-- Search Bar - Only visible on Home -->
+            <div class="search-bar" id="searchBar" onclick="openSearchModal()">
+                <div class="search-icon">
+                    <i class="fas fa-search"></i>
+                </div>
+                <div class="search-text">
+                    Where would you like to go?
+                </div>
+            </div>
+
+            <!-- Category Filter - Only for Clients -->
+            <div class="category-filter" id="categoryFilter">
+                <div class="category-chip active" onclick="filterPlaces('all', this)">
+                    <i class="fas fa-map-pin"></i>
+                    <span>All</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('restaurant', this)" style="border-left: 3px solid #FF6B6B;">
+                    <i class="fas fa-utensils" style="color: #FF6B6B;"></i>
+                    <span>Restaurants</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('hotel', this)" style="border-left: 3px solid #4ECDC4;">
+                    <i class="fas fa-hotel" style="color: #4ECDC4;"></i>
+                    <span>Hotels</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('school', this)" style="border-left: 3px solid #A8E6CF;">
+                    <i class="fas fa-graduation-cap" style="color: #A8E6CF;"></i>
+                    <span>Schools</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('hospital', this)" style="border-left: 3px solid #FF8C8C;">
+                    <i class="fas fa-hospital" style="color: #FF8C8C;"></i>
+                    <span>Hospitals</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('park', this)" style="border-left: 3px solid #96CEB4;">
+                    <i class="fas fa-tree" style="color: #96CEB4;"></i>
+                    <span>Parks</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('shop', this)" style="border-left: 3px solid #FFB347;">
+                    <i class="fas fa-store" style="color: #FFB347;"></i>
+                    <span>Shops</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('airport', this)" style="border-left: 3px solid #588C7E;">
+                    <i class="fas fa-plane" style="color: #588C7E;"></i>
+                    <span>Airports</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('station', this)" style="border-left: 3px solid #F4A582;">
+                    <i class="fas fa-train" style="color: #F4A582;"></i>
+                    <span>Stations</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('university', this)" style="border-left: 3px solid #C594C5;">
+                    <i class="fas fa-university" style="color: #C594C5;"></i>
+                    <span>Universities</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('museum', this)" style="border-left: 3px solid #F4A582;">
+                    <i class="fas fa-palette" style="color: #F4A582;"></i>
+                    <span>Museums</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('cafe', this)" style="border-left: 3px solid #D4A5A5;">
+                    <i class="fas fa-mug-hot" style="color: #D4A5A5;"></i>
+                    <span>Cafes</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('bank', this)" style="border-left: 3px solid #88A0A8;">
+                    <i class="fas fa-landmark" style="color: #88A0A8;"></i>
+                    <span>Banks</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('pharmacy', this)" style="border-left: 3px solid #B5EAD7;">
+                    <i class="fas fa-pills" style="color: #B5EAD7;"></i>
+                    <span>Pharmacies</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('gym', this)" style="border-left: 3px solid #C7B8A6;">
+                    <i class="fas fa-dumbbell" style="color: #C7B8A6;"></i>
+                    <span>Gyms</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('cinema', this)" style="border-left: 3px solid #E6B89C;">
+                    <i class="fas fa-film" style="color: #E6B89C;"></i>
+                    <span>Cinemas</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('gas', this)" style="border-left: 3px solid #FE938C;">
+                    <i class="fas fa-gas-pump" style="color: #FE938C;"></i>
+                    <span>Gas Stations</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('parking', this)" style="border-left: 3px solid #9CAFB7;">
+                    <i class="fas fa-parking" style="color: #9CAFB7;"></i>
+                    <span>Parking</span>
+                </div>
+                <div class="category-chip" onclick="filterPlaces('atm', this)" style="border-left: 3px solid #ADB9B7;">
+                    <i class="fas fa-credit-card" style="color: #ADB9B7;"></i>
+                    <span>ATMs</span>
+                </div>
+            </div>
+
+            <!-- Locate Button - Only visible on Home -->
+            <button class="locate-btn" id="locateBtn" onclick="centerOnUser()">
+                <i class="fas fa-location-arrow"></i>
+            </button>
+
+            <!-- Bottom Navigation -->
+            <div class="bottom-nav">
+                <div class="nav-item active" onclick="switchTab('home', event)">
+                    <i class="fas fa-home"></i>
+                    <span>Home</span>
+                </div>
+                <div class="nav-item" onclick="switchTab('wallet', event)">
+                    <i class="fas fa-wallet"></i>
+                    <span>Wallet</span>
+                </div>
+                <div class="nav-item" onclick="switchTab('chat', event)">
+                    <i class="fas fa-comment"></i>
+                    <span>Chat</span>
+                </div>
+                <div class="nav-item" onclick="switchTab('profile', event)">
+                    <i class="fas fa-user"></i>
+                    <span>Profile</span>
+                </div>
+            </div>
+
+            <!-- Content Panels -->
+            <!-- Home Panel (Default) -->
+            <div class="content-panel" id="homePanel">
+                <div class="panel-header">
+                    <div class="back-btn" onclick="closePanel('home')">
+                        <i class="fas fa-arrow-left"></i>
+                    </div>
+                    <h2>Home</h2>
+                </div>
+                <div style="padding: 20px; margin-top: 60px;">
+                    <h3>Recent Rides</h3>
+                    <div style="background: var(--gray-bg); padding: 16px; border-radius: 12px; margin-top: 16px;">
+                        <p style="color: var(--text-sub);">No recent rides yet</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Wallet Panel -->
+            <div class="content-panel" id="walletPanel">
+                <div class="panel-header">
+                    <div class="back-btn" onclick="closePanel('wallet')">
+                        <i class="fas fa-arrow-left"></i>
+                    </div>
+                    <h2>Wallet</h2>
+                </div>
+                <div style="padding: 20px; margin-top: 60px;">
+                    <div class="wallet-balance">
+                        <i class="fas fa-wallet" style="font-size: 32px;"></i>
+                        <div class="balance-amount">$250.00</div>
+                        <p>Available Balance</p>
+                    </div>
+
+                    <h3>Add Money</h3>
+                    <div class="payment-methods">
+                        <div class="payment-method" onclick="addMoney('card')">
+                            <i class="fas fa-credit-card" style="font-size: 24px; margin-bottom: 8px;"></i>
+                            <p>Credit Card</p>
+                        </div>
+                        <div class="payment-method" onclick="addMoney('bank')">
+                            <i class="fas fa-university" style="font-size: 24px; margin-bottom: 8px;"></i>
+                            <p>Bank Transfer</p>
+                        </div>
+                    </div>
+
+                    <h3 style="margin-top: 30px;">Transaction History</h3>
+                    <div style="background: var(--gray-bg); padding: 16px; border-radius: 12px; margin-top: 16px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+                            <span>Added via Card</span>
+                            <span style="color: var(--success);">+$50.00</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>Ride to Times Square</span>
+                            <span style="color: var(--danger);">-$18.45</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chat Panel -->
+            <div class="content-panel" id="chatPanel">
+                <div class="panel-header">
+                    <div class="back-btn" onclick="closePanel('chat')">
+                        <i class="fas fa-arrow-left"></i>
+                    </div>
+                    <h2>Messages</h2>
+                </div>
+                <div style="padding: 20px; margin-top: 60px;">
+                    <!-- Chat List -->
+                    <div class="chat-list" id="chatList">
+                        <!-- Chats will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Profile Panel -->
+            <div class="content-panel" id="profilePanel">
+                <div class="panel-header">
+                    <div class="back-btn" onclick="closePanel('profile')">
+                        <i class="fas fa-arrow-left"></i>
+                    </div>
+                    <h2>Profile</h2>
+                </div>
+                <div style="padding: 20px; margin-top: 60px;">
+                    <div class="profile-header">
+                        <div class="profile-avatar">
+                            <i class="fas fa-user"></i>
+                        </div>
+                        <h3 id="profileName">John Doe</h3>
+                        <p id="profileType" style="color: var(--text-sub);">Client</p>
+                    </div>
+
+                    <div class="profile-info">
+                        <div class="info-row">
+                            <span>Email</span>
+                            <span id="profileEmail">john@example.com</span>
+                        </div>
+                        <div class="info-row">
+                            <span>Phone</span>
+                            <span id="profilePhone">+1234567890</span>
+                        </div>
+                        <div class="info-row">
+                            <span>Address</span>
+                            <span id="profileAddress">New York, NY</span>
+                        </div>
+                        <div class="info-row">
+                            <span>Member Since</span>
+                            <span>2024</span>
+                        </div>
+                    </div>
+
+                    <button class="auth-btn" style="margin-top: 20px; background: var(--danger);" onclick="logout()">
+                        Logout
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search Modal -->
+            <div class="modal" id="searchModal">
+                <div class="modal-header">
+                    <div class="back-btn" onclick="closeSearchModal()">
+                        <i class="fas fa-arrow-left"></i>
+                    </div>
+                    <h2>Where to?</h2>
+                </div>
+                <div class="modal-content">
+                    <div class="location-input">
+                        <i class="fas fa-circle" style="color: var(--black);"></i>
+                        <input type="text" id="pickupLocation" value="Current Location" readonly>
+                        <span class="current-location-badge" id="liveLocationBadge">LIVE</span>
+                    </div>
+                    <div class="location-input">
+                        <i class="fas fa-square" style="color: var(--black);"></i>
+                        <input type="text" id="dropoffLocation" placeholder="Search for any place..." oninput="searchPlaces()">
+                    </div>
+
+                    <!-- Loading Indicator -->
+                    <div id="searchLoading" style="display: none; text-align: center; padding: 20px;">
+                        <div class="loading-spinner"></div>
+                        <span style="color: var(--text-sub);">Searching places...</span>
+                    </div>
+
+                    <!-- Place Suggestions Container -->
+                    <div id="suggestionsContainer" style="display: none;">
+                        <div class="nearby-header">
+                            <i class="fas fa-map-pin"></i>
+                            <span>Places Near You</span>
+                        </div>
+                        <div class="suggestions-container" id="placeSuggestions">
+                            <!-- Suggestions will be populated here -->
+                        </div>
+                    </div>
+
+                    <div class="car-suggestions" id="carSuggestions" style="display: none;">
+                        <h3>Available Cars</h3>
+                        
+                        <div class="car-option" onclick="selectCar('JovexX', 18.45, event)">
+                            <div class="car-info">
+                                <h3>JovexX <span style="font-size: 12px; color: var(--text-sub);">4 seats</span></h3>
+                                <p>3 min away • Economy</p>
+                            </div>
+                            <div class="car-price">
+                                <strong>$18.45</strong>
+                            </div>
+                        </div>
+
+                        <div class="car-option" onclick="selectCar('Jovex Comfort', 24.10, event)">
+                            <div class="car-info">
+                                <h3>Jovex Comfort</h3>
+                                <p>5 min away • Extra legroom</p>
+                            </div>
+                            <div class="car-price">
+                                <strong>$24.10</strong>
+                            </div>
+                        </div>
+
+                        <div class="car-option" onclick="selectCar('Jovex Black', 35.50, event)">
+                            <div class="car-info">
+                                <h3>Jovex Black ⭐</h3>
+                                <p>7 min away • Luxury</p>
+                            </div>
+                            <div class="car-price">
+                                <strong>$35.50</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="find-btn" id="findCarBtn" onclick="findCar()" disabled>
+                        Select a destination first
+                    </button>
+                </div>
+            </div>
+
+            <!-- Individual Chat Modal -->
+            <div class="modal" id="chatModal">
+                <div class="modal-header">
+                    <div class="back-btn" onclick="closeChatModal()">
+                        <i class="fas fa-arrow-left"></i>
+                    </div>
+                    <h2 id="chatWithName">Driver Mike</h2>
+                </div>
+                <div class="chat-container">
+                    <div class="chat-messages" id="chatMessages">
+                        <!-- Messages will be populated here -->
+                    </div>
+                    <div class="chat-input">
+                        <input type="text" id="chatMessageInput" placeholder="Type a message..." onkeypress="handleChatKeyPress(event)">
+                        <button onclick="sendMessage()">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Global variables
+        let map;
+        let currentUser = null;
+        let currentChatId = null;
+        let selectedCar = null;
+        let selectedPrice = null;
+        let selectedDestination = null;
+        
+        // Location tracking variables
+        let userMarker = null;
+        let watchId = null;
+        let currentPosition = null;
+        let isTracking = false;
+        let locationAccuracy = null;
+        
+        // Place markers
+        let allPlaceMarkers = [];
+        let visiblePlaceMarkers = [];
+        let currentCategory = 'all';
+        let isLoadingPlaces = false;
+        
+        // Search timeout
+        let searchTimeout = null;
+        
+        // Simulated database
+        let users = JSON.parse(localStorage.getItem('jovex_users')) || [];
+        let chats = JSON.parse(localStorage.getItem('jovex_chats')) || {};
+        let messages = JSON.parse(localStorage.getItem('jovex_messages')) || {};
+
+        // Category color mapping
+        const categoryColors = {
+            restaurant: '#FF6B6B',
+            cafe: '#D4A5A5',
+            fast_food: '#FF8C8C',
+            hotel: '#4ECDC4',
+            school: '#A8E6CF',
+            hospital: '#FF8C8C',
+            clinic: '#FF8C8C',
+            park: '#96CEB4',
+            shop: '#FFB347',
+            mall: '#FFB347',
+            supermarket: '#FFB347',
+            airport: '#588C7E',
+            station: '#F4A582',
+            university: '#C594C5',
+            museum: '#F4A582',
+            bank: '#88A0A8',
+            pharmacy: '#B5EAD7',
+            gym: '#C7B8A6',
+            cinema: '#E6B89C',
+            gas: '#FE938C',
+            parking: '#9CAFB7',
+            atm: '#ADB9B7',
+            default: '#276EF1'
+        };
+
+        // Category icon mapping
+        const categoryIcons = {
+            restaurant: 'fa-utensils',
+            cafe: 'fa-mug-hot',
+            fast_food: 'fa-utensils',
+            hotel: 'fa-hotel',
+            school: 'fa-graduation-cap',
+            hospital: 'fa-hospital',
+            clinic: 'fa-hospital',
+            park: 'fa-tree',
+            shop: 'fa-store',
+            mall: 'fa-store',
+            supermarket: 'fa-store',
+            airport: 'fa-plane',
+            station: 'fa-train',
+            university: 'fa-university',
+            museum: 'fa-palette',
+            bank: 'fa-landmark',
+            pharmacy: 'fa-pills',
+            gym: 'fa-dumbbell',
+            cinema: 'fa-film',
+            gas: 'fa-gas-pump',
+            parking: 'fa-parking',
+            atm: 'fa-credit-card',
+            default: 'fa-map-pin'
+        };
+
+        // Initialize map when main container is shown
+        function initMap() {
+            if (!map) {
+                map = L.map('map', {
+                    zoomControl: false,
+                    attributionControl: false
+                }).setView([40.7580, -73.9855], 14);
+
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                    maxZoom: 19,
+                    attribution: '© OpenStreetMap'
+                }).addTo(map);
+
+                // Start tracking user location
+                startLocationTracking();
+                
+                // Load places when map moves
+                map.on('moveend', function() {
+                    if (!isLoadingPlaces && currentPosition) {
+                        const center = map.getCenter();
+                        loadPlacesInView(center.lat, center.lng);
+                    }
+                });
+            }
+        }
+
+        // Location Tracking Functions
+        function startLocationTracking() {
+            if (!navigator.geolocation) {
+                document.getElementById('locationText').textContent = 'Geolocation not supported';
+                return;
+            }
+
+            document.getElementById('locationText').textContent = 'Requesting location permission...';
+
+            const options = {
+                enableHighAccuracy: true,
+                maximumAge: 0,
+                timeout: 10000
+            };
+
+            navigator.geolocation.getCurrentPosition(
+                position => {
+                    updateUserLocation(position);
+                    watchId = navigator.geolocation.watchPosition(
+                        updateUserLocation,
+                        handleLocationError,
+                        options
+                    );
+                },
+                handleLocationError,
+                options
+            );
+        }
+
+        function updateUserLocation(position) {
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            const accuracy = position.coords.accuracy;
+            
+            currentPosition = { lat, lng, accuracy };
+            
+            const locationText = document.getElementById('locationText');
+            locationText.innerHTML = `Live: ${lat.toFixed(6)}, ${lng.toFixed(6)} (±${accuracy.toFixed(0)}m)`;
+            
+            const badge = document.getElementById('liveLocationBadge');
+            if (badge) {
+                badge.textContent = `LIVE ±${accuracy.toFixed(0)}m`;
+            }
+            
+            if (!userMarker) {
+                const userIcon = L.divIcon({
+                    className: 'user-location-marker',
+                    html: `<div style="
+                        width: 20px;
+                        height: 20px;
+                        background: var(--accent);
+                        border: 3px solid white;
+                        border-radius: 50%;
+                        box-shadow: 0 0 20px var(--accent);
+                        position: relative;
+                    ">
+                        <div style="
+                            width: 40px;
+                            height: 40px;
+                            background: rgba(39, 110, 241, 0.2);
+                            border-radius: 50%;
+                            position: absolute;
+                            top: -10px;
+                            left: -10px;
+                            animation: pulse 1.5s infinite;
+                        "></div>
+                    </div>`,
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                });
+                
+                userMarker = L.marker([lat, lng], { icon: userIcon }).addTo(map);
+                
+                L.circle([lat, lng], {
+                    radius: accuracy,
+                    color: 'var(--accent)',
+                    weight: 1,
+                    opacity: 0.3,
+                    fillOpacity: 0.1
+                }).addTo(map);
+                
+                map.setView([lat, lng], 15);
+                
+                // Load places around current location
+                loadPlacesInView(lat, lng);
+            } else {
+                userMarker.setLatLng([lat, lng]);
+            }
+            
+            document.getElementById('locateBtn').classList.add('tracking');
+        }
+
+        function handleLocationError(error) {
+            let errorMessage = 'Location error: ';
+            switch(error.code) {
+                case error.PERMISSION_DENIED:
+                    errorMessage += 'Permission denied';
+                    break;
+                case error.POSITION_UNAVAILABLE:
+                    errorMessage += 'Position unavailable';
+                    break;
+                case error.TIMEOUT:
+                    errorMessage += 'Timeout';
+                    break;
+                default:
+                    errorMessage += 'Unknown error';
+            }
+            
+            document.getElementById('locationText').textContent = errorMessage;
+            document.getElementById('locateBtn').classList.remove('tracking');
+            
+            if (!userMarker) {
+                const defaultPos = [40.7580, -73.9855];
+                userMarker = L.marker(defaultPos).addTo(map);
+                map.setView(defaultPos, 13);
+                loadPlacesInView(defaultPos[0], defaultPos[1]);
+            }
+        }
+
+        function centerOnUser() {
+            if (currentPosition) {
+                map.setView([currentPosition.lat, currentPosition.lng], 16);
+            } else if (userMarker) {
+                map.setView(userMarker.getLatLng(), 16);
+            } else {
+                alert('Location not available yet');
+            }
+        }
+
+        function stopLocationTracking() {
+            if (watchId !== null) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+            }
+        }
+
+        // Load places in current view using Overpass API
+        async function loadPlacesInView(lat, lng) {
+            if (isLoadingPlaces) return;
+            
+            isLoadingPlaces = true;
+            
+            try {
+                // Get current map bounds
+                const bounds = map.getBounds();
+                const south = bounds.getSouth();
+                const north = bounds.getNorth();
+                const west = bounds.getWest();
+                const east = bounds.getEast();
+                
+                // Define all place categories with OSM tags
+                const categories = [
+                    // Food & Drink
+                    { tag: 'amenity=restaurant', category: 'restaurant' },
+                    { tag: 'amenity=cafe', category: 'cafe' },
+                    { tag: 'amenity=fast_food', category: 'fast_food' },
+                    { tag: 'amenity=bar', category: 'restaurant' },
+                    { tag: 'amenity=pub', category: 'restaurant' },
+                    
+                    // Accommodation
+                    { tag: 'tourism=hotel', category: 'hotel' },
+                    { tag: 'tourism=motel', category: 'hotel' },
+                    { tag: 'tourism=guest_house', category: 'hotel' },
+                    
+                    // Education
+                    { tag: 'amenity=school', category: 'school' },
+                    { tag: 'amenity=university', category: 'university' },
+                    { tag: 'amenity=college', category: 'university' },
+                    { tag: 'amenity=kindergarten', category: 'school' },
+                    
+                    // Healthcare
+                    { tag: 'amenity=hospital', category: 'hospital' },
+                    { tag: 'amenity=clinic', category: 'clinic' },
+                    { tag: 'amenity=pharmacy', category: 'pharmacy' },
+                    { tag: 'amenity=doctors', category: 'hospital' },
+                    { tag: 'amenity=dentist', category: 'hospital' },
+                    
+                    // Leisure
+                    { tag: 'leisure=park', category: 'park' },
+                    { tag: 'leisure=garden', category: 'park' },
+                    { tag: 'leisure=playground', category: 'park' },
+                    { tag: 'leisure=fitness_centre', category: 'gym' },
+                    { tag: 'leisure=sports_centre', category: 'gym' },
+                    { tag: 'amenity=gym', category: 'gym' },
+                    
+                    // Shopping
+                    { tag: 'shop=mall', category: 'mall' },
+                    { tag: 'shop=supermarket', category: 'supermarket' },
+                    { tag: 'shop=convenience', category: 'shop' },
+                    { tag: 'shop=clothes', category: 'shop' },
+                    { tag: 'shop=electronics', category: 'shop' },
+                    
+                    // Transport
+                    { tag: 'aeroway=aerodrome', category: 'airport' },
+                    { tag: 'aeroway=terminal', category: 'airport' },
+                    { tag: 'railway=station', category: 'station' },
+                    { tag: 'amenity=bus_station', category: 'station' },
+                    { tag: 'highway=bus_stop', category: 'station' },
+                    { tag: 'amenity=parking', category: 'parking' },
+                    { tag: 'amenity=fuel', category: 'gas' },
+                    
+                    // Culture
+                    { tag: 'tourism=museum', category: 'museum' },
+                    { tag: 'tourism=gallery', category: 'museum' },
+                    { tag: 'tourism=theatre', category: 'cinema' },
+                    { tag: 'amenity=cinema', category: 'cinema' },
+                    { tag: 'amenity=theatre', category: 'cinema' },
+                    
+                    // Financial
+                    { tag: 'amenity=bank', category: 'bank' },
+                    { tag: 'amenity=atm', category: 'atm' },
+                    { tag: 'amenity=money_transfer', category: 'bank' },
+                    
+                    // Other
+                    { tag: 'amenity=post_office', category: 'default' },
+                    { tag: 'amenity=police', category: 'default' },
+                    { tag: 'amenity=fire_station', category: 'default' },
+                    { tag: 'amenity=library', category: 'default' },
+                    { tag: 'amenity=place_of_worship', category: 'default' }
+                ];
+                
+                // Build Overpass query for current view
+                const query = `
+                    [out:json][timeout:25];
+                    (
+                        ${categories.map(c => `node["${c.tag.split('=')[0]}"="${c.tag.split('=')[1]}"](${south},${west},${north},${east});`).join('\n')}
+                        ${categories.map(c => `way["${c.tag.split('=')[0]}"="${c.tag.split('=')[1]}"](${south},${west},${north},${east});`).join('\n')}
+                    );
+                    out center;
+                `;
+                
+                const response = await fetch('https://overpass-api.de/api/interpreter', {
+                    method: 'POST',
+                    body: query
+                });
+                
+                const data = await response.json();
+                
+                // Clear existing markers
+                allPlaceMarkers.forEach(marker => map.removeLayer(marker));
+                allPlaceMarkers = [];
+                
+                // Process and display markers
+                data.elements.forEach(element => {
+                    const elementLat = element.lat || (element.center && element.center.lat);
+                    const elementLng = element.lon || (element.center && element.center.lon);
+                    
+                    if (!elementLat || !elementLng) return;
+                    
+                    // Determine category
+                    let category = 'default';
+                    for (const cat of categories) {
+                        const [key, value] = cat.tag.split('=');
+                        if (element.tags && element.tags[key] === value) {
+                            category = cat.category;
+                            break;
+                        }
+                    }
+                    
+                    // Get color and icon for category
+                    const color = categoryColors[category] || categoryColors.default;
+                    const icon = categoryIcons[category] || categoryIcons.default;
+                    
+                    // Get place name
+                    const name = element.tags?.name || element.tags?.brand || 
+                                element.tags?.operator || 'Unknown Place';
+                    
+                    // Create marker with custom style
+                    const markerIcon = L.divIcon({
+                        className: 'place-marker',
+                        html: `
+                            <div style="position: relative; width: 40px; height: 40px;">
+                                <div style="
+                                    position: absolute;
+                                    width: 40px;
+                                    height: 40px;
+                                    background: ${color};
+                                    border-radius: 50% 50% 50% 0;
+                                    transform: rotate(-45deg);
+                                    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+                                    border: 3px solid white;
+                                "></div>
+                                <div style="
+                                    position: absolute;
+                                    width: 40px;
+                                    height: 40px;
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: center;
+                                    color: white;
+                                    font-size: 18px;
+                                    z-index: 2;
+                                ">
+                                    <i class="fas ${icon}"></i>
+                                </div>
+                            </div>
+                        `,
+                        iconSize: [40, 40],
+                        iconAnchor: [20, 40],
+                        popupAnchor: [0, -40]
+                    });
+                    
+                    const marker = L.marker([elementLat, elementLng], { 
+                        icon: markerIcon,
+                        category: category
+                    }).addTo(map);
+                    
+                    // Build address
+                    const address = [
+                        element.tags?.['addr:housenumber'],
+                        element.tags?.['addr:street'],
+                        element.tags?.['addr:city']
+                    ].filter(Boolean).join(' ') || 'Address not available';
+                    
+                    // Add popup
+                    marker.bindPopup(`
+                        <div style="font-family: 'Inter', sans-serif; padding: 10px; min-width: 200px;">
+                            <h3 style="font-weight: 600; margin-bottom: 8px; font-size: 16px;">${name}</h3>
+                            <p style="font-size: 13px; color: #666; margin-bottom: 8px;">
+                                <i class="fas fa-map-pin" style="color: ${color}; margin-right: 5px;"></i>
+                                ${address}
+                            </p>
+                            <p style="font-size: 12px; color: #999; margin-bottom: 12px;">
+                                <i class="fas fa-tag" style="margin-right: 5px;"></i>
+                                ${category.charAt(0).toUpperCase() + category.slice(1)}
+                            </p>
+                            <button onclick="selectPlaceFromMarker(${elementLat}, ${elementLng}, '${name.replace(/'/g, "\\'")}')" 
+                                    style="background: var(--black); color: white; border: none; padding: 10px; border-radius: 8px; width: 100%; cursor: pointer; font-weight: 500; font-size: 14px;">
+                                <i class="fas fa-car" style="margin-right: 8px;"></i>
+                                Set as destination
+                            </button>
+                        </div>
+                    `);
+                    
+                    // Store marker with its category
+                    marker.category = category;
+                    allPlaceMarkers.push(marker);
+                });
+                
+                // Apply current category filter
+                filterPlaces(currentCategory, document.querySelector('.category-chip.active'));
+                
+            } catch (error) {
+                console.error('Error loading places:', error);
+            } finally {
+                isLoadingPlaces = false;
+            }
+        }
+
+        function selectPlaceFromMarker(lat, lng, name) {
+            // Calculate distance
+            let distance = 0;
+            if (currentPosition) {
+                distance = calculateDistance(currentPosition.lat, currentPosition.lng, lat, lng);
+            } else if (userMarker) {
+                const pos = userMarker.getLatLng();
+                distance = calculateDistance(pos.lat, pos.lng, lat, lng);
+            }
+            
+            selectDestination(name, lat, lng, distance);
+            
+            // Close any open popup
+            map.closePopup();
+            
+            // Open search modal to show car selection
+            openSearchModal();
+            
+            // Update the input field
+            document.getElementById('dropoffLocation').value = name;
+            
+            // Hide suggestions, show cars
+            document.getElementById('suggestionsContainer').style.display = 'none';
+            document.getElementById('carSuggestions').style.display = 'block';
+        }
+
+        function filterPlaces(category, element) {
+            // Update active chip
+            document.querySelectorAll('.category-chip').forEach(chip => {
+                chip.classList.remove('active');
+            });
+            element.classList.add('active');
+            
+            currentCategory = category;
+            
+            // Filter markers based on category
+            allPlaceMarkers.forEach(marker => {
+                if (category === 'all' || marker.category === category) {
+                    if (!map.hasLayer(marker)) {
+                        marker.addTo(map);
+                    }
+                } else {
+                    if (map.hasLayer(marker)) {
+                        map.removeLayer(marker);
+                    }
+                }
+            });
+        }
+
+        // Calculate distance between two coordinates in kilometers
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = 
+                Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        // Search places using Nominatim API
+        async function searchPlaces() {
+            const query = document.getElementById('dropoffLocation').value.trim();
+            
+            if (searchTimeout) {
+                clearTimeout(searchTimeout);
+            }
+            
+            if (query.length < 3) {
+                document.getElementById('suggestionsContainer').style.display = 'none';
+                return;
+            }
+            
+            document.getElementById('searchLoading').style.display = 'block';
+            document.getElementById('suggestionsContainer').style.display = 'none';
+            
+            searchTimeout = setTimeout(async () => {
+                try {
+                    let viewbox = '';
+                    if (currentPosition) {
+                        viewbox = `&viewbox=${currentPosition.lng-0.1},${currentPosition.lat-0.1},${currentPosition.lng+0.1},${currentPosition.lat+0.1}&bounded=1`;
+                    }
+                    
+                    const response = await fetch(
+                        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=10${viewbox}&addressdetails=1`
+                    );
+                    
+                    const data = await response.json();
+                    
+                    document.getElementById('searchLoading').style.display = 'none';
+                    
+                    if (data.length > 0) {
+                        displaySuggestions(data);
+                    } else {
+                        document.getElementById('suggestionsContainer').style.display = 'block';
+                        document.getElementById('placeSuggestions').innerHTML = `
+                            <div style="padding: 30px; text-align: center; color: var(--text-sub);">
+                                <i class="fas fa-map-marker-alt" style="font-size: 40px; margin-bottom: 15px; opacity: 0.5;"></i>
+                                <p style="font-weight: 500;">No places found</p>
+                                <p style="font-size: 13px; margin-top: 8px;">Try a different search term</p>
+                            </div>
+                        `;
+                    }
+                } catch (error) {
+                    console.error('Search error:', error);
+                    document.getElementById('searchLoading').style.display = 'none';
+                    document.getElementById('suggestionsContainer').style.display = 'block';
+                    document.getElementById('placeSuggestions').innerHTML = `
+                        <div style="padding: 30px; text-align: center; color: var(--text-sub);">
+                            <i class="fas fa-exclamation-triangle" style="font-size: 40px; margin-bottom: 15px; opacity: 0.5;"></i>
+                            <p style="font-weight: 500;">Error searching places</p>
+                            <p style="font-size: 13px; margin-top: 8px;">Please try again</p>
+                        </div>
+                    `;
+                }
+            }, 500);
+        }
+
+        function displaySuggestions(places) {
+            const suggestionsContainer = document.getElementById('suggestionsContainer');
+            const placeSuggestions = document.getElementById('placeSuggestions');
+            const carSuggestions = document.getElementById('carSuggestions');
+            
+            suggestionsContainer.style.display = 'block';
+            carSuggestions.style.display = 'none';
+            
+            let centerLat, centerLng;
+            if (currentPosition) {
+                centerLat = currentPosition.lat;
+                centerLng = currentPosition.lng;
+            } else if (userMarker) {
+                const pos = userMarker.getLatLng();
+                centerLat = pos.lat;
+                centerLng = pos.lng;
+            } else {
+                centerLat = 40.7580;
+                centerLng = -73.9855;
+            }
+            
+            const getIcon = (place) => {
+                const type = place.type || place.class;
+                const iconMap = {
+                    restaurant: 'fa-utensils',
+                    cafe: 'fa-mug-hot',
+                    hotel: 'fa-hotel',
+                    school: 'fa-graduation-cap',
+                    university: 'fa-university',
+                    hospital: 'fa-hospital',
+                    clinic: 'fa-hospital',
+                    park: 'fa-tree',
+                    shop: 'fa-store',
+                    mall: 'fa-store',
+                    supermarket: 'fa-store',
+                    airport: 'fa-plane',
+                    station: 'fa-train',
+                    museum: 'fa-palette',
+                    bank: 'fa-landmark',
+                    pharmacy: 'fa-pills',
+                    gym: 'fa-dumbbell',
+                    cinema: 'fa-film',
+                    fuel: 'fa-gas-pump',
+                    parking: 'fa-parking'
+                };
+                return iconMap[type] || 'fa-map-pin';
+            };
+            
+            const getAddress = (place) => {
+                if (place.address) {
+                    const parts = [];
+                    if (place.address.road) parts.push(place.address.road);
+                    if (place.address.house_number) parts.unshift(place.address.house_number);
+                    if (place.address.city || place.address.town || place.address.village) {
+                        parts.push(place.address.city || place.address.town || place.address.village);
+                    }
+                    return parts.join(', ') || place.display_name.split(',')[0];
+                }
+                return place.display_name.split(',')[0];
+            };
+            
+            placeSuggestions.innerHTML = places.map(place => {
+                const lat = parseFloat(place.lat);
+                const lng = parseFloat(place.lon);
+                const distance = calculateDistance(centerLat, centerLng, lat, lng);
+                
+                let distanceText = '';
+                if (distance < 1) {
+                    distanceText = `${(distance * 1000).toFixed(0)} m`;
+                } else {
+                    distanceText = `${distance.toFixed(1)} km`;
+                }
+                
+                const name = place.display_name.split(',')[0];
+                const address = getAddress(place);
+                
+                return `
+                    <div class="suggestion-item" onclick="selectDestination('${name.replace(/'/g, "\\'")}', ${lat}, ${lng}, ${distance})">
+                        <div class="suggestion-icon">
+                            <i class="fas ${getIcon(place)}"></i>
+                        </div>
+                        <div class="suggestion-info">
+                            <h4>${name}</h4>
+                            <p>${address}</p>
+                        </div>
+                        <div class="suggestion-distance">
+                            ${distanceText}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectDestination(name, lat, lng, distance) {
+            selectedDestination = { name, lat, lng, distance };
+            
+            document.getElementById('dropoffLocation').value = name;
+            document.getElementById('suggestionsContainer').style.display = 'none';
+            document.getElementById('carSuggestions').style.display = 'block';
+            
+            addDestinationMarker(lat, lng, name);
+            
+            const btn = document.getElementById('findCarBtn');
+            btn.disabled = false;
+            btn.textContent = `Find a ride to ${name}`;
+        }
+
+        function addDestinationMarker(lat, lng, name) {
+            if (window.destMarker) {
+                map.removeLayer(window.destMarker);
+            }
+            
+            const destIcon = L.divIcon({
+                className: 'dest-marker',
+                html: `<div style="
+                    width: 20px;
+                    height: 20px;
+                    background: var(--black);
+                    border: 3px solid white;
+                    border-radius: 2px;
+                    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+                    transform: rotate(45deg);
+                "></div>`,
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            });
+            
+            window.destMarker = L.marker([lat, lng], { icon: destIcon }).addTo(map);
+            
+            if (currentPosition) {
+                const startLat = currentPosition.lat;
+                const startLng = currentPosition.lng;
+                
+                const route = L.polyline([
+                    [startLat, startLng],
+                    [lat, lng]
+                ], {
+                    color: 'var(--accent)',
+                    weight: 4,
+                    opacity: 0.8,
+                    lineCap: 'round',
+                    dashArray: '5, 5'
+                }).addTo(map);
+                
+                if (window.currentRoute) {
+                    map.removeLayer(window.currentRoute);
+                }
+                window.currentRoute = route;
+                
+                const bounds = L.latLngBounds([startLat, startLng], [lat, lng]);
+                map.fitBounds(bounds, { padding: [50, 50] });
+            } else if (userMarker) {
+                const userPos = userMarker.getLatLng();
+                
+                const route = L.polyline([
+                    [userPos.lat, userPos.lng],
+                    [lat, lng]
+                ], {
+                    color: 'var(--accent)',
+                    weight: 4,
+                    opacity: 0.8,
+                    lineCap: 'round',
+                    dashArray: '5, 5'
+                }).addTo(map);
+                
+                if (window.currentRoute) {
+                    map.removeLayer(window.currentRoute);
+                }
+                window.currentRoute = route;
+                
+                const bounds = L.latLngBounds([userPos.lat, userPos.lng], [lat, lng]);
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+        }
+
+        // Auth functions
+        function switchAuthTab(tab) {
+            document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+            
+            if (tab === 'login') {
+                document.querySelector('.auth-tab').classList.add('active');
+                document.getElementById('loginForm').classList.add('active');
+            } else {
+                document.querySelectorAll('.auth-tab')[1].classList.add('active');
+                document.getElementById('signupForm').classList.add('active');
+            }
+        }
+
+        function login() {
+            const email = document.getElementById('loginEmail').value;
+            
+            currentUser = {
+                id: 'user_' + Date.now(),
+                name: email.split('@')[0] || 'Client',
+                email: email,
+                phone: '+1234567890',
+                address: 'New York, NY',
+                type: 'client',
+                balance: 250.00
+            };
+            
+            users.push(currentUser);
+            localStorage.setItem('jovex_current_user', JSON.stringify(currentUser));
+            
+            showMainApp();
+        }
+
+        function signup() {
+            const name = document.getElementById('signupName').value;
+            const email = document.getElementById('signupEmail').value;
+            const address = document.getElementById('signupAddress').value;
+            const phone = document.getElementById('signupPhone').value;
+            const type = document.getElementById('signupAs').value;
+            const terms = document.getElementById('terms').checked;
+            
+            if (!terms) {
+                alert('Please accept terms and conditions');
+                return;
+            }
+            
+            currentUser = {
+                id: 'user_' + Date.now(),
+                name: name || 'New User',
+                email: email || 'user@example.com',
+                phone: phone || '+1234567890',
+                address: address || 'New York, NY',
+                type: type,
+                balance: 100.00
+            };
+            
+            users.push(currentUser);
+            localStorage.setItem('jovex_current_user', JSON.stringify(currentUser));
+            
+            showMainApp();
+        }
+
+        function showMainApp() {
+            document.getElementById('authContainer').style.display = 'none';
+            document.getElementById('mainContainer').style.display = 'block';
+            
+            initMap();
+            updateProfileInfo();
+            
+            if (currentUser.type === 'driver') {
+                alert('You are signed up as a Car Hire. You will receive ride requests in the Chat section!');
+            }
+            
+            initializeDemoChat();
+        }
+
+        function logout() {
+            stopLocationTracking();
+            
+            currentUser = null;
+            localStorage.removeItem('jovex_current_user');
+            document.getElementById('authContainer').style.display = 'flex';
+            document.getElementById('mainContainer').style.display = 'none';
+            
+            if (userMarker) {
+                map.removeLayer(userMarker);
+                userMarker = null;
+            }
+            
+            allPlaceMarkers.forEach(marker => map.removeLayer(marker));
+            allPlaceMarkers = [];
+        }
+
+        // Navigation functions
+        function switchTab(tab, event) {
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            event.currentTarget.classList.add('active');
+            
+            const locationStatus = document.getElementById('locationStatus');
+            const searchBar = document.getElementById('searchBar');
+            const locateBtn = document.getElementById('locateBtn');
+            const categoryFilter = document.getElementById('categoryFilter');
+            const clientBadge = document.querySelector('.client-badge');
+            
+            document.querySelectorAll('.content-panel').forEach(panel => {
+                panel.style.display = 'none';
+            });
+            
+            if (tab === 'home') {
+                locationStatus.classList.remove('hidden');
+                searchBar.classList.remove('hidden');
+                locateBtn.classList.remove('hidden');
+                categoryFilter.classList.remove('hidden');
+                clientBadge.style.display = 'flex';
+            } else {
+                locationStatus.classList.add('hidden');
+                searchBar.classList.add('hidden');
+                locateBtn.classList.add('hidden');
+                categoryFilter.classList.add('hidden');
+                clientBadge.style.display = 'none';
+                
+                document.getElementById(tab + 'Panel').style.display = 'block';
+                
+                if (tab === 'chat') {
+                    updateChatList();
+                }
+            }
+        }
+
+        function closePanel(panel) {
+            document.getElementById(panel + 'Panel').style.display = 'none';
+            
+            document.querySelectorAll('.nav-item')[0].classList.add('active');
+            
+            document.getElementById('locationStatus').classList.remove('hidden');
+            document.getElementById('searchBar').classList.remove('hidden');
+            document.getElementById('locateBtn').classList.remove('hidden');
+            document.getElementById('categoryFilter').classList.remove('hidden');
+            document.querySelector('.client-badge').style.display = 'flex';
+        }
+
+        // Search functions
+        function openSearchModal() {
+            document.getElementById('searchModal').style.display = 'flex';
+            
+            if (currentPosition) {
+                document.getElementById('pickupLocation').value = 
+                    `Current: ${currentPosition.lat.toFixed(4)}, ${currentPosition.lng.toFixed(4)}`;
+            }
+            
+            resetSearch();
+        }
+
+        function closeSearchModal() {
+            document.getElementById('searchModal').style.display = 'none';
+            resetSearch();
+            
+            if (window.destMarker) {
+                map.removeLayer(window.destMarker);
+                window.destMarker = null;
+            }
+            if (window.currentRoute) {
+                map.removeLayer(window.currentRoute);
+                window.currentRoute = null;
+            }
+        }
+
+        function selectCar(carName, price, event) {
+            selectedCar = carName;
+            selectedPrice = price;
+            
+            document.querySelectorAll('.car-option').forEach(opt => {
+                opt.classList.remove('selected');
+            });
+            event.currentTarget.classList.add('selected');
+        }
+
+        function findCar() {
+            if (!selectedDestination) {
+                alert('Please select a destination first');
+                return;
+            }
+            
+            if (!selectedCar) {
+                alert('Please select a car type');
+                return;
+            }
+            
+            let distanceText = '';
+            if (selectedDestination.distance < 1) {
+                distanceText = `${(selectedDestination.distance * 1000).toFixed(0)} meters`;
+            } else {
+                distanceText = `${selectedDestination.distance.toFixed(1)} km`;
+            }
+            
+            alert(`Looking for ${selectedCar} to ${selectedDestination.name} (${distanceText})...`);
+            
+            setTimeout(() => {
+                const driverName = 'Driver Mike';
+                const chatId = 'chat_' + Date.now();
+                
+                if (!chats[currentUser.id]) {
+                    chats[currentUser.id] = [];
+                }
+                chats[currentUser.id].push({
+                    id: chatId,
+                    driverName: driverName,
+                    driverId: 'driver_' + Date.now(),
+                    lastMessage: `On my way to pick you up for ${selectedDestination.name}`,
+                    timestamp: new Date().toISOString()
+                });
+                
+                messages[chatId] = [
+                    {
+                        sender: 'driver',
+                        text: `Hi! I'm on my way to pick you up for your trip to ${selectedDestination.name}. I'll be there in about 5 minutes.`,
+                        time: new Date().toISOString()
+                    },
+                    {
+                        sender: 'driver',
+                        text: `The distance is ${distanceText}. I'm driving a black Toyota Camry`,
+                        time: new Date().toISOString()
+                    },
+                    {
+                        sender: 'driver',
+                        text: `I can see your live location. I'm heading to you now.`,
+                        time: new Date().toISOString()
+                    }
+                ];
+                
+                localStorage.setItem('jovex_chats', JSON.stringify(chats));
+                localStorage.setItem('jovex_messages', JSON.stringify(messages));
+                
+                alert(`✅ ${driverName} has accepted your ride request to ${selectedDestination.name}! Check the Chat section.`);
+                closeSearchModal();
+                
+                openChat(chatId);
+            }, 2000);
+        }
+
+        function resetSearch() {
+            selectedCar = null;
+            selectedDestination = null;
+            document.getElementById('dropoffLocation').value = '';
+            document.getElementById('suggestionsContainer').style.display = 'none';
+            document.getElementById('carSuggestions').style.display = 'none';
+            document.getElementById('searchLoading').style.display = 'none';
+            document.querySelectorAll('.car-option').forEach(opt => {
+                opt.classList.remove('selected');
+            });
+            const btn = document.getElementById('findCarBtn');
+            btn.disabled = true;
+            btn.textContent = 'Select a destination first';
+        }
+
+        // Chat functions
+        function initializeDemoChat() {
+            if (!chats[currentUser?.id]) {
+                const chatId = 'chat_demo_' + Date.now();
+                chats[currentUser.id] = [{
+                    id: chatId,
+                    driverName: 'Driver Mike',
+                    driverId: 'driver_demo',
+                    lastMessage: 'Thanks for riding with Jovex!',
+                    timestamp: new Date().toISOString()
+                }];
+                
+                messages[chatId] = [
+                    {
+                        sender: 'driver',
+                        text: 'Hello! Thanks for choosing Jovex.',
+                        time: new Date(Date.now() - 3600000).toISOString()
+                    },
+                    {
+                        sender: 'driver',
+                        text: 'I\'m on my way to your location.',
+                        time: new Date(Date.now() - 1800000).toISOString()
+                    },
+                    {
+                        sender: 'user',
+                        text: 'Great, I\'ll be waiting outside.',
+                        time: new Date(Date.now() - 900000).toISOString()
+                    },
+                    {
+                        sender: 'driver',
+                        text: 'Just arrived! I\'m in a black car.',
+                        time: new Date().toISOString()
+                    }
+                ];
+                
+                localStorage.setItem('jovex_chats', JSON.stringify(chats));
+                localStorage.setItem('jovex_messages', JSON.stringify(messages));
+            }
+            
+            updateChatList();
+        }
+
+        function updateChatList() {
+            const chatList = document.getElementById('chatList');
+            if (!chatList || !currentUser) return;
+            
+            const userChats = chats[currentUser.id] || [];
+            chatList.innerHTML = '';
+            
+            if (userChats.length === 0) {
+                chatList.innerHTML = '<p style="color: var(--text-sub); text-align: center; padding: 20px;">No conversations yet</p>';
+                return;
+            }
+            
+            userChats.forEach(chat => {
+                const chatItem = document.createElement('div');
+                chatItem.className = 'chat-item';
+                chatItem.setAttribute('onclick', `openChat('${chat.id}')`);
+                chatItem.style.cssText = 'display: flex; align-items: center; gap: 12px; padding: 16px; border-bottom: 1px solid var(--gray-border); cursor: pointer;';
+                
+                chatItem.innerHTML = `
+                    <div style="width: 50px; height: 50px; background: var(--gray-bg); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div style="flex: 1;">
+                        <h4>${chat.driverName}</h4>
+                        <p style="color: var(--text-sub); font-size: 13px;">${chat.lastMessage || 'No messages yet'}</p>
+                    </div>
+                    <span style="font-size: 12px; color: var(--text-sub);">${formatTime(chat.timestamp)}</span>
+                `;
+                
+                chatList.appendChild(chatItem);
+            });
+        }
+
+        function openChat(chatId) {
+            currentChatId = chatId;
+            const chatMessages = document.getElementById('chatMessages');
+            const chatModal = document.getElementById('chatModal');
+            
+            let chatDetails = null;
+            if (currentUser) {
+                const userChats = chats[currentUser.id] || [];
+                chatDetails = userChats.find(c => c.id === chatId);
+            }
+            
+            if (chatDetails) {
+                document.getElementById('chatWithName').textContent = chatDetails.driverName;
+            }
+            
+            const chatHistory = messages[chatId] || [];
+            chatMessages.innerHTML = '';
+            
+            if (chatHistory.length === 0) {
+                chatMessages.innerHTML = '<p style="color: var(--text-sub); text-align: center; padding: 20px;">No messages yet. Say hello!</p>';
+            } else {
+                chatHistory.forEach(msg => {
+                    const messageDiv = document.createElement('div');
+                    messageDiv.className = `message ${msg.sender === 'user' ? 'sent' : 'received'}`;
+                    
+                    const time = new Date(msg.time);
+                    const timeStr = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    
+                    messageDiv.innerHTML = `
+                        ${msg.text}
+                        <div class="message-time">${timeStr}</div>
+                    `;
+                    
+                    chatMessages.appendChild(messageDiv);
+                });
+            }
+            
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            chatModal.style.display = 'flex';
+        }
+
+        function closeChatModal() {
+            document.getElementById('chatModal').style.display = 'none';
+            currentChatId = null;
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chatMessageInput');
+            const text = input.value.trim();
+            
+            if (!text || !currentChatId || !currentUser) return;
+            
+            if (!messages[currentChatId]) {
+                messages[currentChatId] = [];
+            }
+            
+            const newMessage = {
+                sender: 'user',
+                text: text,
+                time: new Date().toISOString()
+            };
+            
+            messages[currentChatId].push(newMessage);
+            
+            if (currentUser) {
+                const userChats = chats[currentUser.id] || [];
+                const chatIndex = userChats.findIndex(c => c.id === currentChatId);
+                if (chatIndex >= 0) {
+                    userChats[chatIndex].lastMessage = text;
+                    userChats[chatIndex].timestamp = new Date().toISOString();
+                    chats[currentUser.id] = userChats;
+                }
+            }
+            
+            localStorage.setItem('jovex_messages', JSON.stringify(messages));
+            localStorage.setItem('jovex_chats', JSON.stringify(chats));
+            
+            const chatMessages = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message sent';
+            messageDiv.innerHTML = `
+                ${text}
+                <div class="message-time">Just now</div>
+            `;
+            chatMessages.appendChild(messageDiv);
+            
+            input.value = '';
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            
+            setTimeout(() => {
+                if (currentChatId) {
+                    const driverResponse = {
+                        sender: 'driver',
+                        text: 'Got it! Thanks for letting me know.',
+                        time: new Date().toISOString()
+                    };
+                    
+                    messages[currentChatId].push(driverResponse);
+                    
+                    const driverMessageDiv = document.createElement('div');
+                    driverMessageDiv.className = 'message received';
+                    driverMessageDiv.innerHTML = `
+                        Got it! Thanks for letting me know.
+                        <div class="message-time">Just now</div>
+                    `;
+                    chatMessages.appendChild(driverMessageDiv);
+                    
+                    localStorage.setItem('jovex_messages', JSON.stringify(messages));
+                    updateChatList();
+                    chatMessages.scrollTop = chatMessages.scrollHeight;
+                }
+            }, 2000);
+        }
+
+        function handleChatKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        // Wallet functions
+        function addMoney(method) {
+            const amount = prompt('Enter amount to add:', '50');
+            if (amount && !isNaN(amount) && parseFloat(amount) > 0) {
+                alert(`💰 Added $${amount} via ${method === 'card' ? 'Credit Card' : 'Bank Transfer'}`);
+                
+                const balanceEl = document.querySelector('.balance-amount');
+                if (balanceEl) {
+                    const currentBalance = parseFloat(balanceEl.textContent.replace('$', ''));
+                    const newBalance = currentBalance + parseFloat(amount);
+                    balanceEl.textContent = `$${newBalance.toFixed(2)}`;
+                    
+                    if (currentUser) {
+                        currentUser.balance = newBalance;
+                        localStorage.setItem('jovex_current_user', JSON.stringify(currentUser));
+                    }
+                }
+            }
+        }
+
+        // Profile functions
+        function updateProfileInfo() {
+            if (!currentUser) return;
+            
+            document.getElementById('profileName').textContent = currentUser.name || 'User';
+            document.getElementById('profileEmail').textContent = currentUser.email || 'user@example.com';
+            document.getElementById('profilePhone').textContent = currentUser.phone || '+1234567890';
+            document.getElementById('profileAddress').textContent = currentUser.address || 'New York, NY';
+            
+            const profileType = document.getElementById('profileType');
+            if (profileType) {
+                profileType.textContent = currentUser.type === 'driver' ? 'Car Hire (Driver)' : 'Client';
+            }
+        }
+
+        // Utility functions
+        function formatTime(timestamp) {
+            if (!timestamp) return 'Just now';
+            
+            const date = new Date(timestamp);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / 60000);
+            
+            if (diffMins < 1) return 'Just now';
+            if (diffMins < 60) return `${diffMins} min ago`;
+            if (diffMins < 1440) return `${Math.floor(diffMins / 60)} hr ago`;
+            return date.toLocaleDateString();
+        }
+
+        // Check for existing session
+        window.onload = function() {
+            const savedUser = localStorage.getItem('jovex_current_user');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                showMainApp();
+            }
+        };
+
+        window.onbeforeunload = function() {
+            stopLocationTracking();
+        };
+    </script>
+</body>
+</html>
